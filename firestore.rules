@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users/{userId}
+    // Fields:
+    //   - userId: string (required)
+    //   - updatedAt: timestamp (required)
+    //
+    // Collection: users/{userId}/chats/{chatId}
+    // Fields:
+    //   - role: string (required, 'user' | 'assistant')
+    //   - content: string (required)
+    //   - timestamp: timestamp (required)
+    //   - imageUrl: string (optional)
+    //   - videoUrl: string (optional)
+    //   - audioUrl: string (optional)
+    //
+    // Collection: users/{userId}/files/{fileName}
+    // Fields:
+    //   - name: string (required)
+    //   - content: string (required)
+    //   - language: string (required)
+    //   - userId: string (required)
+    //   - updatedAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "shamthwanbathual@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    // User profiles and subcollections
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isOwner(userId) || isAdmin();
+      
+      // Chat history
+      match /chats/{chatId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) || isAdmin();
+        allow update: if isAdmin();
+        allow delete: if isAdmin();
+      }
+      
+      // Project files
+      match /files/{fileId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if isOwner(userId) || isAdmin();
+      }
+    }
+  }
+}
